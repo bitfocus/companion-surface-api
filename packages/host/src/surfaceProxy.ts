@@ -26,6 +26,8 @@ import { SurfaceCardGeneratorProxy } from './internal/cardGenerator.js'
 import isEqual from 'fast-deep-equal'
 import { SurfaceRotation } from './types.js'
 
+const PINCODE_DRAW_STATE = 'locked-pending-draw'
+
 /**
  * A wrapper around a surface to handle pincode locking and other common tasks
  */
@@ -114,6 +116,9 @@ export class SurfaceProxy {
 
 		await this.#surface.ready()
 		this.#isReady = true
+
+		// The reinit discarded any pincode page drawn while waiting for the config, so draw it again
+		if (this.#context.isLocked) this.#redrawPincodePage()
 	}
 
 	/**
@@ -212,31 +217,35 @@ export class SurfaceProxy {
 
 	showLockedStatus(locked: boolean, characterCount: number, rotation: SurfaceRotation): void {
 		const wasLocked = this.#context.isLocked
-		const redraw = !wasLocked || rotation !== this.#pincodeRotation
+		// Redraw the whole page unless the pincode page is still what is on the surface. Something else
+		// (eg a status card while reconnecting) may have been drawn over it while it stayed locked
+		const redraw = !wasLocked || rotation !== this.#pincodeRotation || this.#drawQueue.state !== PINCODE_DRAW_STATE
 
 		this.#context.setLocked(locked)
 		this.#pincodeCharacterCount = characterCount
 		this.#pincodeRotation = rotation
 
 		if (redraw) {
-			// Always discard the previous draw
-			this.#drawQueue.abortQueued('locked-pending-draw', async () => this.#surface.blank())
-		}
-
-		if (!this.#context.pincodeMap) {
-			this.#logger.warn(`Pincode layout not supported`)
-			return
-		}
-
-		if (redraw) {
-			this.drawPincodePage()
-		} else {
+			this.#redrawPincodePage()
+		} else if (this.#context.pincodeMap) {
 			this.#drawPincodeStatus()
 		}
 
 		if (this.#surface.showLockedStatus) {
 			this.#surface.showLockedStatus(locked, characterCount)
 		}
+	}
+
+	#redrawPincodePage(): void {
+		// Always discard the previous draw
+		this.#drawQueue.abortQueued(PINCODE_DRAW_STATE, async () => this.#surface.blank())
+
+		if (!this.#context.pincodeMap) {
+			this.#logger.warn(`Pincode layout not supported`)
+			return
+		}
+
+		this.drawPincodePage()
 	}
 
 	#lastPincodePageDraw = new Set<ControlId>()
