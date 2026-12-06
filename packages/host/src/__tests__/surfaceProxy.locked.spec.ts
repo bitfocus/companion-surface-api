@@ -74,6 +74,18 @@ describe('SurfaceProxy locked state', () => {
 		expect(drawnControls(surface)).toEqual(['pin'])
 	})
 
+	it('does not draw the pincode value when unlocking', async () => {
+		const { proxy, surface } = makeProxy()
+
+		proxy.showLockedStatus(true, 0, 0)
+		await flush()
+
+		surface.draw.mockClear()
+		proxy.showLockedStatus(false, 0, 0)
+		await flush()
+		expect(drawnControls(surface)).toEqual([])
+	})
+
 	it('redraws the whole pincode page after a status card was shown while locked', async () => {
 		const { proxy, surface } = makeProxy()
 

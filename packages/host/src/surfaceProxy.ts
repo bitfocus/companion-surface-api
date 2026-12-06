@@ -227,7 +227,7 @@ export class SurfaceProxy {
 
 		if (redraw) {
 			this.#redrawPincodePage()
-		} else if (this.#context.pincodeMap) {
+		} else if (locked && this.#context.pincodeMap) {
 			this.#drawPincodeStatus()
 		}
 
